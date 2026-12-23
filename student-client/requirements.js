@@ -74,7 +74,7 @@
   function render(standard) {
     const content = standard.content || {};
     const enabled = dimensionsOf(standard);
-    return enabled.map(key => {
+    const renderSection = key => {
       const label = labels[key];
       const items = content[key] || [];
       let body = '';
@@ -83,7 +83,6 @@
       } else if (key === 'cap') {
         const svg = radar(items);
         const gradedItems = items.filter(([, lv]) => /^L(?:10|[1-9])$/.test(lv || ''));
-        const ungradedCount = items.filter(([, lv]) => lv === '不分级').length;
         const numbered = gradedItems.length > 8 || gradedItems.some(item => item[0].length > 12);
         let gradedIdx = 0;
         const listHtml = items.map(([name, required]) => {
@@ -98,15 +97,23 @@
           return details ? `<details class="req-ability"><summary>${title}</summary><dl>${details}</dl></details>` : `<div class="req-ability req-ability-row">${title}</div>`;
         }).join('');
         body = svg
-          ? `<div class="req-cap-layout"><div class="req-radar-panel">${svg}<p class="req-radar-caption">共 ${gradedItems.length} 项分级能力${ungradedCount ? ` · 另含 ${ungradedCount} 项无等级指标` : ''}</p></div><div class="req-cap-list">${listHtml}</div></div>`
+          ? `<div class="req-cap-layout"><div class="req-radar-panel">${svg}</div><div class="req-cap-list">${listHtml}</div></div>`
           : `<div class="req-cap-list">${listHtml}</div>`;
       } else if (key === 'pow' || key === 'pot') {
         body = renderTraits(items, standard);
       } else {
-        body = `<ul class="req-exp-list">${items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`;
+        body = `<ul class="req-exp-list">${items.map(item => {
+          const match = item.match(/^([^:：]+)[:：](.+)$/);
+          return `<li>${match ? `<strong>${escape(match[1])}</strong><span>${escape(match[2].trim())}</span>` : `<span>${escape(item)}</span>`}</li>`;
+        }).join('')}</ul>`;
       }
       return `<section class="req-section" data-dimension="${key}"><h2>${label}</h2>${items.length ? body : `<p class="req-empty">暂未配置${label}</p>`}</section>`;
-    }).join('');
+    };
+    const sections = enabled.filter(key => key !== 'pow' && key !== 'pot').map(renderSection);
+    const traits = enabled.filter(key => key === 'pow' || key === 'pot').map(renderSection);
+    if (traits.length === 2) sections.push(`<div class="req-trait-pair">${traits.join('')}</div>`);
+    else sections.push(...traits);
+    return sections.join('');
   }
 
   function selector(standards, selected) {
